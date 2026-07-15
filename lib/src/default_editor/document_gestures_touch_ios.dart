@@ -1574,14 +1574,38 @@ class SuperEditorIosToolbarOverlayManagerState extends State<SuperEditorIosToolb
   void didChangeDependencies() {
     super.didChangeDependencies();
 
+    _controlsController?.shouldShowToolbar.removeListener(_syncOverlayVisibility);
     _controlsController = SuperEditorIosControlsScope.rootOf(context);
+    _controlsController!.shouldShowToolbar.addListener(_syncOverlayVisibility);
 
-    // It's possible that `didChangeDependencies` is called during build when pushing a route
-    // that has a delegated transition. We need to wait until the next frame to show the overlay,
-    // otherwise this widget crashes, since we can't call `OverlayPortalController.show()` during build.
-    onNextFrame((timeStamp) {
+    // Do NOT show the OverlayPortal eagerly. Showing it mounts an OverlayPortal
+    // deferred-layout box per editor; with many editors in a lazy list (e.g. a
+    // social feed) those boxes are visited by the semantics/hit-test pass
+    // before layout and crash. The toolbar is only needed when the controls
+    // controller asks for it, so gate the overlay on that.
+    onNextFrame((_) => _syncOverlayVisibility());
+  }
+
+  @override
+  void dispose() {
+    _controlsController?.shouldShowToolbar.removeListener(_syncOverlayVisibility);
+    super.dispose();
+  }
+
+  /// Shows the toolbar [OverlayPortal] only when the controls controller wants
+  /// the toolbar visible, and hides it otherwise. This keeps editors that never
+  /// show a toolbar (e.g. unfocused comment fields in a feed) from mounting a
+  /// deferred-layout overlay box that crashes the semantics/hit-test pass.
+  void _syncOverlayVisibility() {
+    if (!mounted) {
+      return;
+    }
+    final shouldShow = _controlsController?.shouldShowToolbar.value ?? false;
+    if (shouldShow && !_overlayPortalController.isShowing) {
       _overlayPortalController.show();
-    });
+    } else if (!shouldShow && _overlayPortalController.isShowing) {
+      _overlayPortalController.hide();
+    }
   }
 
   @visibleForTesting
@@ -1642,14 +1666,33 @@ class SuperEditorIosMagnifierOverlayManagerState extends State<SuperEditorIosMag
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _controlsController?.shouldShowMagnifier.removeListener(_syncOverlayVisibility);
     _controlsController = SuperEditorIosControlsScope.rootOf(context);
+    _controlsController!.shouldShowMagnifier.addListener(_syncOverlayVisibility);
 
-    // It's possible that `didChangeDependencies` is called during build when pushing a route
-    // that has a delegated transition. We need to wait until the next frame to show the overlay,
-    // otherwise this widget crashes, since we can't call `OverlayPortalController.show` during build.
-    onNextFrame((timeStamp) {
+    // Do NOT show the OverlayPortal eagerly (see toolbar manager above): it
+    // mounts a per-editor deferred-layout box that crashes the semantics /
+    // hit-test pass when many editors live in a lazy list. Gate on the
+    // controls controller wanting the magnifier.
+    onNextFrame((_) => _syncOverlayVisibility());
+  }
+
+  @override
+  void dispose() {
+    _controlsController?.shouldShowMagnifier.removeListener(_syncOverlayVisibility);
+    super.dispose();
+  }
+
+  void _syncOverlayVisibility() {
+    if (!mounted) {
+      return;
+    }
+    final shouldShow = _controlsController?.shouldShowMagnifier.value ?? false;
+    if (shouldShow && !_overlayPortalController.isShowing) {
       _overlayPortalController.show();
-    });
+    } else if (!shouldShow && _overlayPortalController.isShowing) {
+      _overlayPortalController.hide();
+    }
   }
 
   @override
