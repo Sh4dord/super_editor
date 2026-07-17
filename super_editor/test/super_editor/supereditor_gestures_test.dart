@@ -479,8 +479,10 @@ spans multiple lines.''',
       // Tap to place caret.
       await tester.placeCaretInParagraph(SuperEditorInspector.findDocument()!.first.id, 0);
 
-      // Ensure the drag handle is displayed.
-      expect(find.byType(IosFloatingToolbarOverlay), findsOneWidget);
+      // Ensure the iOS gesture mode is configured. The toolbar's OverlayPortal
+      // is mounted lazily (only when a toolbar should show), so assert on the
+      // always-present iOS controls manager instead of IosFloatingToolbarOverlay.
+      expect(find.byType(SuperEditorIosToolbarOverlayManager), findsOneWidget);
     });
 
     testWidgetsOnDesktop('configures default gesture mode', (tester) async {
