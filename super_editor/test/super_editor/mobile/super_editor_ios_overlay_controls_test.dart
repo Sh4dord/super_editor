@@ -254,6 +254,9 @@ void main() {
       // Release the finger.
       await gesture.up();
       await tester.pump();
+      // The controls overlay is mounted lazily, so the toolbar's bounds box
+      // needs one extra frame to lay out before the toolbar's Follower mounts.
+      await tester.pump();
 
       // Ensure the toolbar is visible.
       expect(SuperEditorInspector.isMobileToolbarVisible(), isTrue);

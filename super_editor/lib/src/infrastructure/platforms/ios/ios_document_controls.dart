@@ -64,6 +64,30 @@ class IosFloatingToolbarOverlay extends StatefulWidget {
 class _IosFloatingToolbarOverlayState extends State<IosFloatingToolbarOverlay> with SingleTickerProviderStateMixin {
   final _boundsKey = GlobalKey();
 
+  // Whether the [_boundsKey] bounds box has been laid out at least once.
+  //
+  // The toolbar is positioned by a `Follower` that measures the bounds box via
+  // its [GlobalKey]. When this overlay's `OverlayPortal` is shown on the same
+  // frame that `shouldShowToolbar` is already `true` (the case when the controls
+  // overlay is mounted lazily, e.g. one editor per row in a lazy list), the
+  // bounds box has not been laid out yet and the `Follower` throws
+  // "RenderBox was not laid out". Defer building the toolbar until the bounds
+  // box has completed one layout pass.
+  bool _boundsAreLaidOut = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _boundsAreLaidOut = true;
+      });
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
@@ -85,8 +109,10 @@ class _IosFloatingToolbarOverlayState extends State<IosFloatingToolbarOverlay> w
               height: double.infinity,
               child: Stack(
                 children: [
-                  // Build the editing toolbar
-                  if (widget.shouldShowToolbar.value) //
+                  // Build the editing toolbar. Wait for the bounds box to be
+                  // laid out before mounting the toolbar's Follower, which
+                  // measures the bounds box (see [_boundsAreLaidOut]).
+                  if (_boundsAreLaidOut && widget.shouldShowToolbar.value) //
                     _buildToolbar(),
                   if (widget.showDebugPaint) //
                     _buildDebugPaint(),

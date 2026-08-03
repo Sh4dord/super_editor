@@ -1463,11 +1463,30 @@ class SuperEditorAndroidControlsOverlayManagerState extends State<SuperEditorAnd
       onPanCancel: () => _onHandlePanCancel(HandleType.downstream),
     );
 
-    onNextFrame((_) {
-      // Call `show()` at the end of the frame because calling during a build
-      // process blows up.
+    // Do NOT show the controls OverlayPortal eagerly. Showing it mounts an
+    // OverlayPortal deferred-layout box per editor; with many editors in a
+    // lazy list (e.g. a social feed), those boxes are visited by the semantics
+    // / hit-test pass before they are laid out and crash
+    // ("_RenderDeferredLayoutBox was not laid out" / parentDataDirty). The
+    // controls (handles, magnifier, toolbar) are only ever needed when there is
+    // a selection, so gate the overlay on selection presence.
+    onNextFrame((_) => _syncControlsOverlayVisibility());
+  }
+
+  /// Shows the controls [OverlayPortal] only when there is a selection to
+  /// decorate, and hides it otherwise. This keeps editors without a selection
+  /// (e.g. unfocused comment fields in a feed) from mounting a deferred-layout
+  /// overlay box that crashes the semantics/hit-test pass in lazy lists.
+  void _syncControlsOverlayVisibility() {
+    if (!mounted) {
+      return;
+    }
+    final shouldShow = widget.selection.value != null;
+    if (shouldShow && !_overlayController.isShowing) {
       _overlayController.show();
-    });
+    } else if (!shouldShow && _overlayController.isShowing) {
+      _overlayController.hide();
+    }
   }
 
   @override
@@ -1530,6 +1549,11 @@ class SuperEditorAndroidControlsOverlayManagerState extends State<SuperEditorAnd
           as RenderBox;
 
   void _onSelectionChange() {
+    // Show/hide the controls overlay to match selection presence (see
+    // _syncControlsOverlayVisibility). Prevents an always-mounted deferred
+    // overlay box per editor.
+    _syncControlsOverlayVisibility();
+
     final selection = widget.selection.value;
     if (selection == null) {
       return;
