@@ -66,6 +66,14 @@ class _IOSFollowingMagnifierState extends State<IOSFollowingMagnifier> with Sing
       duration: defaultIosMagnifierEnterAnimationDuration,
       reverseDuration: defaultIosMagnifierExitAnimationDuration,
     );
+
+    // The magnifier may be mounted with `show` already `true` (e.g. when its
+    // OverlayPortal is only shown once the magnifier is requested). In that
+    // case `didUpdateWidget` never sees a false -> true transition, so start
+    // the entrance animation here, otherwise the magnifier stays collapsed.
+    if (widget.show) {
+      _animationController.forward();
+    }
   }
 
   @override
